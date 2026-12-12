@@ -14,19 +14,23 @@ mut:
   (interface_declaration
     (type_identifier)
     (interface_spec_list
-      (interface_spec (field_identifier) (parameter_list))
+      (interface_spec
+        (field_identifier)
+        (parameter_list))
       (interface_field_scope)
-      (interface_spec 
+      (interface_spec
         (field_identifier)
         (parameter_list
-          (parameter_declaration (identifier) (builtin_type)))
+          (parameter_declaration
+            (identifier)
+            (builtin_type)))
         (builtin_type)))))
 
 ===
 Generic Interface Declaration
 ===
 
-interface Iterator<T> {
+interface Iterator[T] {
 	next() ?T
 }
 
@@ -36,12 +40,15 @@ interface Iterator<T> {
   (interface_declaration
     (generic_type
       (type_identifier)
-      (type_parameters (type_placeholder)))
+      (type_parameters
+        (type_parameter
+          (type_placeholder))))
     (interface_spec_list
-      (interface_spec 
-        (field_identifier) 
+      (interface_spec
+        (field_identifier)
         (parameter_list)
-        (option_type (type_placeholder))))))
+        (option_type
+          (type_placeholder))))))
 
 ===
 Interface Decl with Type-Only Param Spec
@@ -60,5 +67,6 @@ interface Handler {
       (interface_spec
         (field_identifier)
         (type_only_parameter_list
-          (type_parameter_declaration (type_identifier)))
+          (type_parameter_declaration
+            (type_identifier)))
         (type_identifier)))))

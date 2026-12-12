@@ -1,0 +1,156 @@
+==================
+Modern attribute spelling
+==================
+
+@[heap]
+struct Foo {}
+
+@[inline]
+pub fn memdup(src voidptr, sz int) voidptr {}
+
+@[deprecated: 'use bar']
+fn foo() {}
+
+---
+
+(source_file
+  (struct_declaration
+    (attribute_list
+      (attribute_declaration
+        (attribute_spec
+          (identifier))))
+    (type_identifier)
+    (struct_field_declaration_list))
+  (function_declaration
+    (attribute_list
+      (attribute_declaration
+        (attribute_spec
+          (identifier))))
+    (identifier)
+    (parameter_list
+      (parameter_declaration
+        (identifier)
+        (builtin_type))
+      (parameter_declaration
+        (identifier)
+        (builtin_type)))
+    (builtin_type)
+    (block))
+  (function_declaration
+    (attribute_list
+      (attribute_declaration
+        (attribute_spec
+          (identifier)
+          (interpreted_string_literal))))
+    (identifier)
+    (parameter_list)
+    (block)))
+
+==================
+Result propagation
+==================
+
+fn read(path string) !string {
+	data := os.read_file(path)!
+	return data
+}
+
+fn first(values []int) !int {
+	return values[0]!
+}
+
+---
+
+(source_file
+  (function_declaration
+    (identifier)
+    (parameter_list
+      (parameter_declaration
+        (identifier)
+        (builtin_type)))
+    (result_type
+      (builtin_type))
+    (block
+      (short_var_declaration
+        (expression_list
+          (identifier))
+        (expression_list
+          (call_expression
+            (selector_expression
+              (identifier)
+              (identifier))
+            (argument_list
+              (identifier))
+            (option_propagator))))
+      (return_statement
+        (expression_list
+          (identifier)))))
+  (function_declaration
+    (identifier)
+    (parameter_list
+      (parameter_declaration
+        (identifier)
+        (array_type
+          (builtin_type))))
+    (result_type
+      (builtin_type))
+    (block
+      (return_statement
+        (expression_list
+          (index_expression
+            (identifier)
+            (int_literal)
+            (option_propagator)))))))
+
+==================
+Power operator
+==================
+
+fn main() {
+	a := 2 ** 3
+	b := 2 ** 3 ** 2
+	c := 1.5 ** 2
+	d := a
+	d **= 2
+}
+
+---
+
+(source_file
+  (function_declaration
+    (identifier)
+    (parameter_list)
+    (block
+      (short_var_declaration
+        (expression_list
+          (identifier))
+        (expression_list
+          (power_expression
+            (int_literal)
+            (int_literal))))
+      (short_var_declaration
+        (expression_list
+          (identifier))
+        (expression_list
+          (power_expression
+            (int_literal)
+            (power_expression
+              (int_literal)
+              (int_literal)))))
+      (short_var_declaration
+        (expression_list
+          (identifier))
+        (expression_list
+          (power_expression
+            (float_literal)
+            (int_literal))))
+      (short_var_declaration
+        (expression_list
+          (identifier))
+        (expression_list
+          (identifier)))
+      (assignment_statement
+        (expression_list
+          (identifier))
+        (expression_list
+          (int_literal))))))

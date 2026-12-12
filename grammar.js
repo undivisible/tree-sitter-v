@@ -1,12 +1,13 @@
 const PREC = {
-  attributes: 8,
-  primary: 7,
-  unary: 6,
-  multiplicative: 5,
-  additive: 4,
-  comparative: 3,
-  and: 2,
-  or: 1,
+  attributes: 10,
+  primary: 9,
+  power: 8,
+  unary: 7,
+  multiplicative: 6,
+  additive: 5,
+  comparative: 4,
+  and: 3,
+  or: 2,
   resolve: 1,
   composite_literal: -1,
 };
@@ -17,7 +18,8 @@ const comparative_operators = ["==", "!=", "<", "<=", ">", ">=", "in", "!in"];
 const assignment_operators = multiplicative_operators
   .concat(additive_operators)
   .map((operator) => operator + "=")
-  .concat("=");
+  .concat("=")
+  .concat("**=");
 const unary_operators = ["+", "-", "!", "~", "^", "*", "&", "<-"];
 const overloadable_operators = [
   "+",
@@ -247,6 +249,7 @@ module.exports = grammar({
     [$.qualified_type, $._expression],
     [$.fixed_array_type, $._expression],
     [$._binded_type, $._expression],
+    [$._simple_type, $.named_sum_variant],
   ],
 
   rules: {
@@ -289,6 +292,7 @@ module.exports = grammar({
         $.fixed_array,
         $.unary_expression,
         $.binary_expression,
+        $.power_expression,
         $.is_expression,
         $.index_expression,
         $.slice_expression,
@@ -336,10 +340,19 @@ module.exports = grammar({
       );
     },
 
-    as_type_cast_expression: ($) =>
-      seq($._expression, as_keyword, $._simple_type),
+    // V's `**` binds tighter than `*` and is right-associative.
+    power_expression: ($) =>
+      prec.right(
+        PREC.power,
+        seq(
+          field("left", $._expression),
+          field("operator", "**"),
+          field("right", $._expression)
+        )
+      ),
 
-    type_cast_expression: ($) =>
+    as_type_cast_expression: ($) =>
+      seq($._expression, as_keyword, $._simple_type),    type_cast_expression: ($) =>
       seq(
         field("type", $._simple_type),
         "(",
@@ -358,10 +371,10 @@ module.exports = grammar({
               $.binded_identifier,
               $.comptime_identifier,
               $.selector_expression,
-              $.comptime_selector_expression
+              $.comptime_selector_expression,
+              $.index_expression
             )
           ),
-          field("type_parameters", optional($.type_parameters)),
           field("arguments", $.argument_list),
           optional($.option_propagator)
         )
@@ -390,7 +403,7 @@ module.exports = grammar({
     comptime_selector_expression: ($) =>
       comp_time(seq("(", $.selector_expression, ")")),
 
-    option_propagator: ($) => prec.right(choice(token("?"), $.or_block)),
+    option_propagator: ($) => prec.right(choice(token("?"), token("!"), $.or_block)),
 
     or_block: ($) => seq("or", $.block),
 
@@ -453,26 +466,42 @@ module.exports = grammar({
       ),
 
     type_initializer: ($) =>
-      prec(
-        PREC.composite_literal,
-        seq(
-          field(
-            "type",
-            choice(
-              $.builtin_type,
-              $.type_identifier,
-              $.type_placeholder,
-              $.generic_type,
-              $._binded_type,
-              $.qualified_type,
-              $.pointer_type,
-              $.array_type,
-              $.fixed_array_type,
-              $.map_type,
-              $.channel_type
-            )
-          ),
-          field("body", $.literal_value)
+      choice(
+        prec(
+          PREC.primary,
+          seq(
+            field("type", $.fixed_array_type),
+            field("body", $.array)
+          )
+        ),
+        prec(
+          PREC.primary,
+          seq(
+            field("type", $.index_expression),
+            field("body", $.literal_value)
+          )
+        ),
+        prec(
+          PREC.composite_literal,
+          seq(
+            field(
+              "type",
+              choice(
+                $.builtin_type,
+                $.type_identifier,
+                $.type_placeholder,
+                $.generic_type,
+                $._binded_type,
+                $.qualified_type,
+                $.pointer_type,
+                $.array_type,
+                $.fixed_array_type,
+                $.map_type,
+                $.channel_type
+              )
+            ),
+            field("body", $.literal_value)
+          )
         )
       ),
 
@@ -560,6 +589,11 @@ module.exports = grammar({
       prec.right(PREC.primary, seq("chan", field("value", $._simple_type))),
 
     shared_type: ($) => seq(shared_keyword, $._simple_type),
+
+    anonymous_struct_type: ($) => seq(struct_keyword, $.struct_field_declaration_list),
+
+    anonymous_union_type: ($) =>
+      seq(union_keyword, "{", comma_sep($._simple_type), "}"),
 
     thread_type: ($) => seq('thread', $._simple_type),
 
@@ -800,11 +834,16 @@ module.exports = grammar({
         ")"
       ),
 
-    _type: ($) => choice($._simple_type, $.option_type, $.multi_return_type),
+    _type: ($) => choice($._simple_type, $.option_type, $.result_type, $.multi_return_type),
 
     option_type: ($) =>
       prec.right(
         seq("?", optional(choice($._simple_type, $.multi_return_type)))
+      ),
+
+    result_type: ($) =>
+      prec.right(
+        seq("!", optional(choice($._simple_type, $.multi_return_type)))
       ),
 
     multi_return_type: ($) => seq("(", comma_sep1($._simple_type), ")"),
@@ -826,17 +865,25 @@ module.exports = grammar({
         $.map_type,
         $.channel_type,
         $.shared_type,
-        $.thread_type
+        $.thread_type,
+        $.anonymous_struct_type,
+        $.anonymous_union_type
       ),
 
     type_parameters: ($) =>
       prec(
         PREC.resolve,
         seq(
-          token.immediate("<"),
-          comma_sep1($._simple_type),
-          token.immediate(">")
+          "[",
+          comma_sep1($.type_parameter),
+          "]"
         )
+      ),
+
+    type_parameter: ($) =>
+      seq(
+        field("name", $.type_placeholder),
+        optional(field("constraint", $._simple_type))
       ),
 
     builtin_type: ($) =>
@@ -845,7 +892,10 @@ module.exports = grammar({
     _binded_type: ($) => prec.right(alias($.binded_identifier, $.binded_type)),
 
     generic_type: ($) =>
-      seq(choice($.qualified_type, $.type_identifier), $.type_parameters),
+      prec.right(
+        PREC.primary,
+        seq(choice($.qualified_type, $.type_identifier), $.type_parameters)
+      ),
 
     qualified_type: ($) =>
       seq(
@@ -964,7 +1014,7 @@ module.exports = grammar({
           field("attributes", optional($.attribute_list)),
           optional(pub_keyword),
           fn_keyword,
-          field("receiver", optional($.parameter_list)),
+          field("receiver", optional(choice($.parameter_list, $.type_only_parameter_list))),
           field("exposed_variables", optional($.exposed_variables_list)),
           field(
             "name",
@@ -1083,7 +1133,17 @@ module.exports = grammar({
         field("types", alias($.sum_type_list, $.type_list))
       ),
 
-    sum_type_list: ($) => seq($._simple_type, repeat(seq("|", $._simple_type))),
+    sum_type_list: ($) => seq($._sum_variant, repeat(seq("|", $._sum_variant))),
+
+    _sum_variant: ($) => choice($.named_sum_variant, $._simple_type),
+
+    named_sum_variant: ($) =>
+      seq(
+        field("name", $.type_identifier),
+        "(",
+        field("payload", $._simple_type),
+        ")"
+      ),
 
     go_statement: ($) => seq(go_keyword, $._expression),
 
@@ -1182,9 +1242,10 @@ module.exports = grammar({
       prec.right(
         PREC.primary,
         seq(
-          field("operand", $._expression),
-          "[",
+          field("operand", choice($._expression, $.type_identifier)),
+          token.immediate("["),
           field("index", $._expression),
+          repeat(seq(",", field("index", $._expression))),
           "]",
           optional($.option_propagator)
         )
@@ -1193,7 +1254,7 @@ module.exports = grammar({
     slice_expression: ($) =>
       prec(
         PREC.primary,
-        seq(field("operand", $._expression), "[", $._range, "]")
+        seq(field("operand", $._expression), token.immediate("["), $._range, "]")
       ),
 
     cstyle_for_clause: ($) =>
@@ -1278,7 +1339,7 @@ module.exports = grammar({
       ),
 
     attribute_declaration: ($) =>
-      seq("[", seq($.attribute_spec, repeat(seq(";", $.attribute_spec))), "]"),
+      seq(optional("@"), "[", seq($.attribute_spec, repeat(seq(";", $.attribute_spec))), "]"),
 
     attribute_list: ($) =>
       repeat1(seq($.attribute_declaration, optional(terminator))),
@@ -1309,7 +1370,7 @@ module.exports = grammar({
         repeat(
           seq(
             choice($.struct_field_scope, $.struct_field_declaration),
-            optional(terminator)
+            optional(choice(terminator, ",", ";"))
           )
         ),
         "}"
@@ -1330,7 +1391,15 @@ module.exports = grammar({
       prec.right(
         choice(
           seq(
-            field("name", $._field_identifier),
+            field(
+              "access",
+              optional(choice(
+                seq(pub_keyword, optional(mut_keyword)),
+                mut_keyword,
+                seq(shared_keyword, optional(mut_keyword))
+              ))
+            ),
+            field("name", choice($._field_identifier, $.keyword_field_name)),
             field("type", choice($._simple_type, $.option_type)),
             field("attributes", optional($.attribute_declaration)),
             optional(seq("=", field("default_value", $._expression))),
@@ -1344,6 +1413,20 @@ module.exports = grammar({
             )
           )
         )
+      ),
+
+    // V keeps keywords usable as struct field names (`type` in @[params]
+    // structs is the common case).
+    keyword_field_name: ($) =>
+      choice(
+        alias("type", $.field_identifier),
+        alias("match", $.field_identifier),
+        alias("map", $.field_identifier),
+        alias("in", $.field_identifier),
+        alias("is", $.field_identifier),
+        alias("or", $.field_identifier),
+        alias("lock", $.field_identifier),
+        alias("select", $.field_identifier)
       ),
 
     _binded_struct_declaration: ($) => 
@@ -1546,7 +1629,7 @@ module.exports = grammar({
         "}"
       ),
 
-    select_branch: ($) => seq(choice($.short_var_declaration), $.block),
+    select_branch: ($) => seq(choice($.short_var_declaration, $.send_statement), $.block),
 
     select_default_branch: ($) =>
       seq(
