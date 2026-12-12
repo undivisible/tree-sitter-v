@@ -1,0 +1,167 @@
+==================
+Contract clauses with multiple conditions
+==================
+
+fn maximum(a u32, b u32) u32
+requires
+	a > 0,
+	b > 0
+ensures result >= a
+	result >= b,
+	result == a || result == b
+{
+	return if a >= b { a } else { b }
+}
+
+---
+
+(source_file
+  (function_declaration
+    (identifier)
+    (parameter_list
+      (parameter_declaration
+        (identifier)
+        (builtin_type))
+      (parameter_declaration
+        (identifier)
+        (builtin_type)))
+    (builtin_type)
+    (contract_clause_list
+      (contract_clause
+        (requires_keyword)
+        (binary_expression
+          (identifier)
+          (int_literal))
+        (binary_expression
+          (identifier)
+          (int_literal)))
+      (contract_clause
+        (ensures_keyword)
+        (binary_expression
+          (identifier)
+          (identifier))
+        (binary_expression
+          (identifier)
+          (identifier))
+        (binary_expression
+          (binary_expression
+            (identifier)
+            (identifier))
+          (binary_expression
+            (identifier)
+            (identifier)))))
+    (block
+      (return_statement
+        (expression_list
+          (if_expression
+            (binary_expression
+              (identifier)
+              (identifier))
+            (block
+              (identifier))
+            (block
+              (identifier))))))))
+
+==================
+Inline contracts and empty body
+==================
+
+fn next(value int) int requires value > 0 ensures result > value { return value + 1 }
+
+fn empty_body(a int) requires a >= 0 ensures a >= 0 {}
+
+---
+
+(source_file
+  (function_declaration
+    (identifier)
+    (parameter_list
+      (parameter_declaration
+        (identifier)
+        (builtin_type)))
+    (builtin_type)
+    (contract_clause_list
+      (contract_clause
+        (requires_keyword)
+        (binary_expression
+          (identifier)
+          (int_literal)))
+      (contract_clause
+        (ensures_keyword)
+        (binary_expression
+          (identifier)
+          (identifier))))
+    (block
+      (return_statement
+        (expression_list
+          (binary_expression
+            (identifier)
+            (int_literal))))))
+  (function_declaration
+    (identifier)
+    (parameter_list
+      (parameter_declaration
+        (identifier)
+        (builtin_type)))
+    (contract_clause_list
+      (contract_clause
+        (requires_keyword)
+        (binary_expression
+          (identifier)
+          (int_literal)))
+      (contract_clause
+        (ensures_keyword)
+        (binary_expression
+          (identifier)
+          (int_literal))))
+    (block)))
+
+==================
+Contextual contract words stay identifiers and module qualifiers
+==================
+
+import time as ensures
+fn identity(value ensures.Time) ensures.Time { return value }
+
+fn requires(ensures int) int { result := ensures + 1 return result }
+
+---
+
+(source_file
+  (import_declaration
+    (import_path)
+    (import_alias
+      (module_identifier)))
+  (function_declaration
+    (identifier)
+    (parameter_list
+      (parameter_declaration
+        (identifier)
+        (contract_qualified_type
+          (module_identifier)
+          (type_identifier))))
+    (contract_qualified_type
+      (module_identifier)
+      (type_identifier))
+    (block
+      (return_statement
+        (expression_list
+          (identifier)))))
+  (function_declaration
+    (identifier)
+    (parameter_list
+      (parameter_declaration
+        (identifier)
+        (builtin_type)))
+    (builtin_type)
+    (block
+      (short_var_declaration
+        (expression_list
+          (identifier))
+        (expression_list
+          (binary_expression
+            (identifier)
+            (int_literal))))
+      (return_statement
+        (expression_list
+          (identifier))))))

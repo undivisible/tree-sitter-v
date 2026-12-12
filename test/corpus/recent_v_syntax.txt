@@ -1,0 +1,118 @@
+==================
+i128 and u128 builtin types
+==================
+
+fn widen(a i128) u128 { return u128(a) }
+
+---
+
+(source_file
+  (function_declaration
+    (identifier)
+    (parameter_list
+      (parameter_declaration
+        (identifier)
+        (builtin_type)))
+    (builtin_type)
+    (block
+      (return_statement
+        (expression_list
+          (type_cast_expression
+            (builtin_type)
+            (identifier)))))))
+
+==================
+spawn statement
+==================
+
+fn main() {
+	spawn worker()
+}
+
+---
+
+(source_file
+  (function_declaration
+    (identifier)
+    (parameter_list)
+    (block
+      (spawn_statement
+        (call_expression
+          (identifier)
+          (argument_list))))))
+
+==================
+nil literal
+==================
+
+fn null_pointer() voidptr { return nil }
+
+---
+
+(source_file
+  (function_declaration
+    (identifier)
+    (parameter_list)
+    (builtin_type)
+    (block
+      (return_statement
+        (expression_list
+          (nil))))))
+
+==================
+atomic and volatile types
+==================
+
+fn f(a atomic int, b volatile u32) {}
+
+---
+
+(source_file
+  (function_declaration
+    (identifier)
+    (parameter_list
+      (parameter_declaration
+        (identifier)
+        (atomic_type
+          (builtin_type)))
+      (parameter_declaration
+        (identifier)
+        (volatile_type
+          (builtin_type))))
+    (block)))
+
+==================
+Comptime match
+==================
+
+fn main() {
+	$match T {
+		int { println('int') }
+		$else { println('other') }
+	}
+}
+
+---
+
+(source_file
+  (function_declaration
+    (identifier)
+    (parameter_list)
+    (block
+      (comptime_match_expression
+        (type_placeholder)
+        (comptime_expression_case
+          (comptime_match_pattern_list
+            (comptime_match_pattern
+              (builtin_type)))
+          (block
+            (call_expression
+              (identifier)
+              (argument_list
+                (interpreted_string_literal)))))
+        (comptime_default_case
+          (block
+            (call_expression
+              (identifier)
+              (argument_list
+                (interpreted_string_literal)))))))))
