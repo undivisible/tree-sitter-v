@@ -250,6 +250,7 @@ module.exports = grammar({
     [$.fixed_array_type, $._expression],
     [$._binded_type, $._expression],
     [$._simple_type, $.named_sum_variant],
+    [$.anonymous_struct_literal, $.struct_field_declaration_list],
   ],
 
   rules: {
@@ -287,6 +288,7 @@ module.exports = grammar({
         $.identifier,
         $._single_line_expression,
         $.type_initializer,
+        $.anonymous_struct_literal,
         $.map,
         $.array,
         $.fixed_array,
@@ -591,6 +593,24 @@ module.exports = grammar({
     shared_type: ($) => seq(shared_keyword, $._simple_type),
 
     anonymous_struct_type: ($) => seq(struct_keyword, $.struct_field_declaration_list),
+
+    // Anonymous struct literal shorthand: `struct { item: value }`, used for
+    // inferred anonymous structs. Fields carry `name: expression`, which is
+    // what separates this from a struct type's `name type` field list.
+    anonymous_struct_literal: ($) =>
+      seq(
+        struct_keyword,
+        "{",
+        comma_sep($.anonymous_struct_field),
+        "}"
+      ),
+
+    anonymous_struct_field: ($) =>
+      seq(
+        field("name", choice($._field_identifier, $.keyword_field_name)),
+        ":",
+        field("value", $._expression)
+      ),
 
     anonymous_union_type: ($) =>
       seq(union_keyword, "{", comma_sep($._simple_type), "}"),

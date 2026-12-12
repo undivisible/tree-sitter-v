@@ -8,6 +8,10 @@
         "named": true
       },
       {
+        "type": "anonymous_struct_literal",
+        "named": true
+      },
+      {
         "type": "array",
         "named": true
       },
@@ -392,6 +396,51 @@
         "named": true
       }
     ]
+  },
+  {
+    "type": "anonymous_struct_field",
+    "named": true,
+    "fields": {
+      "name": {
+        "multiple": false,
+        "required": true,
+        "types": [
+          {
+            "type": "field_identifier",
+            "named": true
+          },
+          {
+            "type": "keyword_field_name",
+            "named": true
+          }
+        ]
+      },
+      "value": {
+        "multiple": false,
+        "required": true,
+        "types": [
+          {
+            "type": "_expression",
+            "named": true
+          }
+        ]
+      }
+    }
+  },
+  {
+    "type": "anonymous_struct_literal",
+    "named": true,
+    "fields": {},
+    "children": {
+      "multiple": true,
+      "required": false,
+      "types": [
+        {
+          "type": "anonymous_struct_field",
+          "named": true
+        }
+      ]
+    }
   },
   {
     "type": "anonymous_struct_type",

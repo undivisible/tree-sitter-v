@@ -179,3 +179,44 @@ fn accept(value union { int, string }) {}
           (builtin_type)
           (builtin_type))))
     (block)))
+
+==================
+Anonymous struct literal
+==================
+
+fn main() {
+	row := struct {
+		item: 1,
+		name: 'x'
+	}
+	other := struct { item: row.item }
+}
+
+---
+
+(source_file
+  (function_declaration
+    (identifier)
+    (parameter_list)
+    (block
+      (short_var_declaration
+        (expression_list
+          (identifier))
+        (expression_list
+          (anonymous_struct_literal
+            (anonymous_struct_field
+              (field_identifier)
+              (int_literal))
+            (anonymous_struct_field
+              (field_identifier)
+              (interpreted_string_literal)))))
+      (short_var_declaration
+        (expression_list
+          (identifier))
+        (expression_list
+          (anonymous_struct_literal
+            (anonymous_struct_field
+              (field_identifier)
+              (selector_expression
+                (identifier)
+                (identifier)))))))))
