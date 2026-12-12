@@ -146,11 +146,13 @@ const builtin_type_keywords = [
   "i32",
   "int",
   "i64",
+  "i128",
   "byte",
   "u8",
   "u16",
   "u32",
   "u64",
+  "u128",
   "f32",
   "f64",
   "char",
@@ -284,6 +286,7 @@ module.exports = grammar({
         $.identifier,
         $._single_line_expression,
         $.type_initializer,
+        $.nil,
         $.map,
         $.array,
         $.fixed_array,
@@ -402,7 +405,8 @@ module.exports = grammar({
         $.sql_expression,
         $.lock_expression,
         $.unsafe_expression,
-        $.comptime_if_expression
+        $.comptime_if_expression,
+        $.comptime_match_expression
       ),
 
     _single_line_expression: ($) =>
@@ -412,6 +416,7 @@ module.exports = grammar({
           $.pseudo_comptime_identifier,
           $.type_selector_expression,
           $.none,
+          $.nil,
           $.true,
           $.false
         )
@@ -440,6 +445,7 @@ module.exports = grammar({
       ),
 
     none: ($) => none_keyword,
+    nil: ($) => "nil",
     true: ($) => "true",
     false: ($) => "false",
 
@@ -560,6 +566,10 @@ module.exports = grammar({
       prec.right(PREC.primary, seq("chan", field("value", $._simple_type))),
 
     shared_type: ($) => seq(shared_keyword, $._simple_type),
+
+    atomic_type: ($) => seq("atomic", $._simple_type),
+
+    volatile_type: ($) => seq("volatile", $._simple_type),
 
     thread_type: ($) => seq('thread', $._simple_type),
 
@@ -818,6 +828,7 @@ module.exports = grammar({
         $.type_placeholder,
         $._binded_type,
         $.qualified_type,
+        $.contract_qualified_type,
         $.pointer_type,
         $.array_type,
         $.fixed_array_type,
@@ -826,6 +837,8 @@ module.exports = grammar({
         $.map_type,
         $.channel_type,
         $.shared_type,
+        $.atomic_type,
+        $.volatile_type,
         $.thread_type
       ),
 
@@ -881,6 +894,7 @@ module.exports = grammar({
         $.return_statement,
         $.asm_statement,
         $.go_statement,
+        $.spawn_statement,
         $.goto_statement,
         $.labeled_statement,
         $.defer_statement,
@@ -976,7 +990,14 @@ module.exports = grammar({
             choice($.parameter_list, $.type_only_parameter_list)
           ),
           field("result", optional($._type)),
-          field("body", optional($.block))
+          optional($._automatic_separator),
+          choice(
+            seq(
+              field("contracts", $.contract_clause_list),
+              field("body", $.block)
+            ),
+            field("body", optional($.block))
+          )
         )
       ),
 
@@ -990,6 +1011,70 @@ module.exports = grammar({
           ),
           field("result", optional($._type))
         )
+      ),
+
+    // `requires` and `ensures` are contextual: V treats them as contract
+    // keywords only when the next token is not `.` (`ensures.Time` is a
+    // qualified return type). The lexer gives the keyword precedence inside
+    // a contract, while `contract_module_identifier` matches the longer
+    // `ensures.` / `requires.` form wherever a type can start.
+    requires_keyword: ($) => token(prec(1, "requires")),
+
+    ensures_keyword: ($) => token(prec(1, "ensures")),
+
+    contract_clause_list: ($) => repeat1($.contract_clause),
+
+    contract_clause: ($) =>
+      prec.left(
+        seq(
+          field("kind", choice($.requires_keyword, $.ensures_keyword)),
+          repeat($._contract_separator),
+          field("condition", $._contract_expression),
+          repeat(
+            seq(
+              repeat1($._contract_separator),
+              field("condition", $._contract_expression)
+            )
+          ),
+          repeat($._contract_separator)
+        )
+      ),
+
+    _contract_separator: ($) =>
+      choice(",", ";", $._automatic_separator),
+
+    // The subset of expressions V accepts inside a contract: pure builtin
+    // value expressions. Deliberately excludes composite literals and the
+    // block-shaped expressions (if/match/unsafe/...), so a following `{`
+    // always starts the function body instead of being swallowed.
+    _contract_expression: ($) =>
+      choice(
+        $.int_literal,
+        $.float_literal,
+        $._string_literal,
+        $.rune_literal,
+        $.true,
+        $.false,
+        $.identifier,
+        $.type_selector_expression,
+        $.selector_expression,
+        $.index_expression,
+        $.slice_expression,
+        $.parenthesized_expression,
+        $.unary_expression,
+        $.binary_expression,
+        $.type_cast_expression,
+        $.array,
+        $.fixed_array
+      ),
+
+    contract_module_identifier: ($) =>
+      token(seq(choice("requires", "ensures"), ".")),
+
+    contract_qualified_type: ($) =>
+      seq(
+        field("module", alias($.contract_module_identifier, $.module_identifier)),
+        field("name", $.type_identifier)
       ),
 
     type_only_parameter_list: ($) =>
@@ -1086,6 +1171,8 @@ module.exports = grammar({
     sum_type_list: ($) => seq($._simple_type, repeat(seq("|", $._simple_type))),
 
     go_statement: ($) => seq(go_keyword, $._expression),
+
+    spawn_statement: ($) => seq("spawn", $._expression),
 
     goto_statement: ($) => seq("goto", alias($.identifier, $.label_name)),
 
@@ -1228,6 +1315,47 @@ module.exports = grammar({
           )
         )
       ),
+
+    comptime_match_expression: ($) =>
+      seq(
+        "$" + match_keyword,
+        field("condition", choice($._expression, $._simple_type)),
+        "{",
+        repeat($.comptime_expression_case),
+        optional($.comptime_default_case),
+        "}"
+      ),
+
+    comptime_expression_case: ($) =>
+      seq(
+        field("value", $.comptime_match_pattern_list),
+        field("consequence", $.block)
+      ),
+
+    comptime_match_pattern_list: ($) =>
+      comma_sep1($.comptime_match_pattern),
+
+    // Patterns are comptime types and literal values, not arbitrary
+    // expressions: `int {` is a pattern followed by its branch block, never
+    // the struct initializer `int{}`.
+    comptime_match_pattern: ($) =>
+      choice(
+        $._simple_type,
+        $.int_literal,
+        $.float_literal,
+        $._string_literal,
+        $.rune_literal,
+        $.true,
+        $.false,
+        $.none,
+        $.nil,
+        $.identifier,
+        $.type_selector_expression,
+        alias($._definite_range, $.range)
+      ),
+
+    comptime_default_case: ($) =>
+      seq("$else", field("consequence", $.block)),
 
     if_expression: ($) =>
       seq(
