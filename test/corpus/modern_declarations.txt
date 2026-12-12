@@ -1,0 +1,222 @@
+==================
+Unnamed method receiver
+==================
+
+fn (int) describe() string { return 'int' }
+
+---
+
+(source_file
+  (function_declaration
+    (type_only_parameter_list
+      (type_parameter_declaration
+        (builtin_type)))
+    (identifier)
+    (parameter_list)
+    (builtin_type)
+    (block
+      (return_statement
+        (expression_list
+          (interpreted_string_literal))))))
+
+==================
+Select send branch
+==================
+
+fn main() {
+	ch := chan int{cap: 1}
+	select {
+		ch <- 1 {
+			println('sent')
+		}
+		else {}
+	}
+}
+
+---
+
+(source_file
+  (function_declaration
+    (identifier)
+    (parameter_list)
+    (block
+      (short_var_declaration
+        (expression_list
+          (identifier))
+        (expression_list
+          (type_initializer
+            (channel_type
+              (builtin_type))
+            (literal_value
+              (keyed_element
+                (field_identifier)
+                (int_literal))))))
+      (select_expression
+        (select_branch
+          (send_statement
+            (identifier)
+            (int_literal))
+          (block
+            (call_expression
+              (identifier)
+              (argument_list
+                (interpreted_string_literal)))))
+        (select_default_branch
+          (block))))))
+
+==================
+Fixed array typed literal
+==================
+
+fn main() {
+	values := [3]int[1, 2, 3]
+}
+
+---
+
+(source_file
+  (function_declaration
+    (identifier)
+    (parameter_list)
+    (block
+      (short_var_declaration
+        (expression_list
+          (identifier))
+        (expression_list
+          (type_initializer
+            (fixed_array_type
+              (int_literal)
+              (builtin_type))
+            (array
+              (int_literal)
+              (int_literal)
+              (int_literal))))))))
+
+==================
+Inline struct field modifiers and keyword field names
+==================
+
+struct InlineAccess {
+	mut b int
+	pub c int
+	pub mut d int
+	type FooType = .first
+}
+
+---
+
+(source_file
+  (struct_declaration
+    (type_identifier)
+    (struct_field_declaration_list
+      (struct_field_declaration
+        (field_identifier)
+        (builtin_type))
+      (struct_field_declaration
+        (field_identifier)
+        (builtin_type))
+      (struct_field_declaration
+        (field_identifier)
+        (builtin_type))
+      (struct_field_declaration
+        (keyword_field_name
+          (field_identifier))
+        (type_identifier)
+        (type_selector_expression
+          (identifier))))))
+
+==================
+Named sum type variants
+==================
+
+type Expr = IntLit(int) | Count(int) | Void
+
+---
+
+(source_file
+  (type_declaration
+    (type_identifier)
+    (type_list
+      (named_sum_variant
+        (type_identifier)
+        (builtin_type))
+      (named_sum_variant
+        (type_identifier)
+        (builtin_type))
+      (type_identifier))))
+
+==================
+Anonymous struct and union types
+==================
+
+struct Holder {
+	inner struct {
+		value int
+	}
+}
+
+fn accept(value union { int, string }) {}
+
+---
+
+(source_file
+  (struct_declaration
+    (type_identifier)
+    (struct_field_declaration_list
+      (struct_field_declaration
+        (field_identifier)
+        (anonymous_struct_type
+          (struct_field_declaration_list
+            (struct_field_declaration
+              (field_identifier)
+              (builtin_type)))))))
+  (function_declaration
+    (identifier)
+    (parameter_list
+      (parameter_declaration
+        (identifier)
+        (anonymous_union_type
+          (builtin_type)
+          (builtin_type))))
+    (block)))
+
+==================
+Anonymous struct literal
+==================
+
+fn main() {
+	row := struct {
+		item: 1,
+		name: 'x'
+	}
+	other := struct { item: row.item }
+}
+
+---
+
+(source_file
+  (function_declaration
+    (identifier)
+    (parameter_list)
+    (block
+      (short_var_declaration
+        (expression_list
+          (identifier))
+        (expression_list
+          (anonymous_struct_literal
+            (anonymous_struct_field
+              (field_identifier)
+              (int_literal))
+            (anonymous_struct_field
+              (field_identifier)
+              (interpreted_string_literal)))))
+      (short_var_declaration
+        (expression_list
+          (identifier))
+        (expression_list
+          (anonymous_struct_literal
+            (anonymous_struct_field
+              (field_identifier)
+              (selector_expression
+                (identifier)
+                (identifier)))))))))

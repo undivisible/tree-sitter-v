@@ -23,6 +23,13 @@
 (builtin_type) @type
 (pointer_type) @type
 (array_type) @type
+(anonymous_struct_type) @type
+(anonymous_union_type) @type
+
+(type_parameter
+  name: (type_placeholder) @type)
+
+(attribute_declaration) @attribute
 
 (field_identifier) @property
 (selector_expression
@@ -140,6 +147,8 @@
  ":="
  "=="
 
+ "**"
+ "**="
  "?"
  "<-"
  "$"
